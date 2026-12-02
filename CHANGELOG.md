@@ -61,6 +61,13 @@ at `256cd770`, byte for byte), and passes all 58 shared vectors.
   Certificate validation itself can never be turned off.
 - Targets .NET 8 and .NET Standard 2.0; trimming and Native AOT compatible on .NET 8+.
 - The `SnowReport` example, and the mock API serves every new route.
+- Docs and examples follow the API's free coordinate allowance (KAN-3847): a free API key gets 1,000 forecasts by
+  coordinates per UTC calendar month, then `429 MONTHLY_QUOTA_EXCEEDED` (a `RateLimitExceededException`). The README
+  quickstart (and the NuGet README) leads with `examples/PointForecast`, a coordinate forecast with a free key from
+  `OUREA_API_KEY`, and keeps the anonymous named-location quickstart as the no-signup path; a test checks both
+  against their examples. `examples/ErrorHandling` shows `PRO_REQUIRED` on a Pro-only option (`Models = true`) and
+  recognises `MONTHLY_QUOTA_EXCEEDED` on `RateLimitExceededException.ErrorCode`; the mock API refuses anonymous
+  `models=true`.
 
 ### Names (BEHAVIOR.md 3.0: no stutter)
 

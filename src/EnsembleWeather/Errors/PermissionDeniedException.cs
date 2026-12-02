@@ -6,7 +6,7 @@ namespace EnsembleWeather;
 
 /// <summary>
 /// The caller's tier does not allow the request (<c>PRO_REQUIRED</c>, <c>PLUS_REQUIRED</c>, or HTTP 403), for example a
-/// coordinate forecast without a Pro key, or a snow trend without a Plus or Pro key.
+/// coordinate forecast without a key, per-model breakdowns without a Pro key, or a snow trend without a Plus or Pro key.
 /// </summary>
 public sealed class PermissionDeniedException : OureaException
 {

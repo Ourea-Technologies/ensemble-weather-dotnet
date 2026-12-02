@@ -18,8 +18,49 @@ dotnet add package EnsembleWeather
 
 ## Quickstart
 
-No signup and no API key: this runs anonymously at the Free tier. Paste it into a new console app
-(`dotnet new console`) as `Program.cs`, then `dotnet run`.
+A forecast at any coordinates in the forecast domain (CONUS), with a free API key. Create an account at
+https://oureawx.com/register, then make a key at https://oureawx.com/account, and set it:
+
+```sh
+export OUREA_API_KEY=ow_...
+```
+
+Paste this into a new console app (`dotnet new console`) as `Program.cs`, then `dotnet run`.
+
+```csharp
+// Point forecast: the forecast at coordinates with an explicit elevation (the top of a lift), with a free API
+// key. Make one at https://oureawx.com/account and set OUREA_API_KEY; without one this says so and exits.
+using EnsembleWeather;
+
+string? apiKey = Environment.GetEnvironmentVariable("OUREA_API_KEY"); // free API key, 1,000 coordinate forecasts a month
+if (string.IsNullOrEmpty(apiKey))
+{
+    Console.WriteLine("point_forecast: set OUREA_API_KEY to your free API key to run this example.");
+    return;
+}
+
+using var client = new OureaClient(apiKey);
+ForecastResponse forecast = await client.GetPointForecastAsync(45.3311, -121.6649, elevationMeters: 2100,
+    new ForecastOptions { MaxHours = 48 });
+
+PointInfo? point = forecast.Point;
+Console.WriteLine($"Computed at {point?.Latitude}, {point?.Longitude}, {point?.Elevation} {forecast.UnitLabels.Length} ({point?.ElevationSource})");
+foreach (TimeSeriesPoint hour in forecast.Series.Timeseries.Take(6))
+{
+    Quantiles t = hour.Ensemble.Temperature;
+    Console.WriteLine($"  {hour.ValidTime:ddd HH:mm}Z  median {t.Median:F1}{forecast.UnitLabels.Temperature}, snow chance {hour.Ensemble.Snowfall?.Probability:P0}");
+}
+```
+
+This exact program is [`examples/PointForecast`](examples/PointForecast/Program.cs); CI runs it on every change.
+A free key gets **1,000 forecasts by coordinates per UTC calendar month**. Past that, the call throws
+`RateLimitExceededException` with `ErrorCode == "MONTHLY_QUOTA_EXCEEDED"` (a `429`) until 00:00 UTC on the 1st; its
+`RetryAfter` is the time until then. A Pro key is unmetered.
+
+### No key: named locations
+
+No signup and no key: forecasts for named locations (ski areas, passes, towns) are open to anonymous calls at the
+Free tier.
 
 ```csharp
 // Quickstart: an anonymous forecast for Mt. Hood Meadows, Oregon. Prints each of the next 24 hours'
@@ -61,14 +102,20 @@ using var client = new OureaClient("ow_...");          // explicit
 using var fromEnv = new OureaClient();                 // OUREA_API_KEY, else anonymous
 ```
 
-| | Anonymous / Free | Pro |
-|---|---|---|
-| Named locations, current conditions, alerts, search, catalog | yes | yes |
-| Forecast horizon | 10 days (240 h) | 15 days (360 h) |
-| Members (`Members = true` or `ForecastMembers.Plume`) | the pooled members | every variable |
-| Snow trend (`GetSnowTrendAsync`) | no (`PLUS_REQUIRED`) | yes (Plus too) |
-| Per-model breakdowns, pinned runs, coordinates (`GetPointForecastAsync`, ...) | no | yes |
+| | Anonymous | Free key | Pro key |
+|---|---|---|---|
+| Named locations, current conditions, alerts, search, catalog | yes | yes | yes |
+| Forecasts by coordinates (`GetPointForecastAsync`) | no | 1,000 a month | unmetered |
+| Current conditions and alerts at coordinates (`GetPointCurrentAsync`, `GetPointAlertsAsync`) | no | no | yes |
+| Forecast horizon | 10 days (240 h) | 10 days (240 h) | 15 days (360 h) |
+| Members (`Members = true` or `ForecastMembers.Plume`) | the pooled members | the pooled members | every variable |
+| Snow trend (`GetSnowTrendAsync`) | no (`PLUS_REQUIRED`) | no (`PLUS_REQUIRED`; Plus: yes) | yes |
+| Per-model breakdowns (`Models = true`), pinned runs (`Run`) | no | no | yes |
 
+A free key's 1,000 forecasts by coordinates are per UTC calendar month and shared by the account's keys; past them
+the API answers `429 MONTHLY_QUOTA_EXCEEDED` until the month turns. A key on a Plus or Founder account is a free key for
+this allowance.
+Get a key: create an account at https://oureawx.com/register, then make a key at https://oureawx.com/account.
 Plans and prices: https://oureawx.com/pricing. The key is sent as `X-API-Key` and never logged or put in an
 exception. Search, catalog detail, composition and attribution need no credential, so the SDK sends them **without** the key
 and every caller shares one edge-cache entry; set `OureaClientOptions.SendApiKeyOnOpenRoutes` to attribute
@@ -188,13 +235,13 @@ to draw (`Members = true` gives each hour's members).
 
 | Example | Shows |
 |---|---|
-| [Quickstart](examples/Quickstart/Program.cs) | the program above, anonymous |
-| [PointForecast](examples/PointForecast/Program.cs) | a forecast at coordinates with an elevation (Pro key from `OUREA_API_KEY`) |
+| [PointForecast](examples/PointForecast/Program.cs) | the quickstart above: a forecast at coordinates with an elevation (free key from `OUREA_API_KEY`) |
+| [Quickstart](examples/Quickstart/Program.cs) | a named location, anonymous (no key) |
 | [ChanceOfSnow](examples/ChanceOfSnow/Program.cs) | several probability terms in one call, with their windows and member counts |
 | [StormTotal](examples/StormTotal/Program.cs) | window-total distributions for precipitation and snowfall |
 | [SearchAndCatalog](examples/SearchAndCatalog/Program.cs) | search, then page through the catalog with the cursor (`await foreach`) |
 | [CurrentAndAlerts](examples/CurrentAndAlerts/Program.cs) | current conditions and active alerts for a location |
-| [ErrorHandling](examples/ErrorHandling/Program.cs) | catching an out-of-coverage error by its type and code; reading rate-limit state |
+| [ErrorHandling](examples/ErrorHandling/Program.cs) | `PRO_REQUIRED` on a Pro-only option (`Models = true`), recognising `MONTHLY_QUOTA_EXCEEDED`, an out-of-coverage error; reading rate-limit state |
 | [Units](examples/Units/Program.cs) | the same forecast in metric and imperial |
 | [SnowReport](examples/SnowReport/Program.cs) | explore, the plume, season, snowpack, avalanche zones, alert outlines, composition, snow trend |
 
@@ -205,8 +252,8 @@ the real one: `scripts/run-examples`.
 
 Errors are exceptions deriving from `OureaException`, which carries `StatusCode`, the API's
 `ErrorCode` (verbatim), `ApiMessage`, `RequestId`, `DocUrl` (the code's entry on the docs errors page),
-`Parameter` (on a `400` about one query parameter), `NearestLocation` (on a `PRO_REQUIRED` coordinate request: a
-named location that answers without a key) and, for `429`/`503`/`504`, `RetryAfter`:
+`Parameter` (on a `400` about one query parameter), `NearestLocation` (on the `PRO_REQUIRED` an anonymous
+coordinate request gets: a named location that answers without a key) and, for `429`/`503`/`504`, `RetryAfter`:
 
 | Exception | When |
 |---|---|
@@ -215,7 +262,7 @@ named location that answers without a key) and, for `429`/`503`/`504`, `RetryAft
 | `ResourceNotFoundException` | `LOCATION_NOT_FOUND`, `NOT_FOUND`, 404/410 |
 | `InvalidRequestException` | `BAD_REQUEST`, `INVALID_COORDINATES`, ..., 400 |
 | `OutsideCoverageException` | `OUTSIDE_COVERAGE` (a 404) |
-| `RateLimitExceededException` | `TOO_MANY_REQUESTS`, 429 |
+| `RateLimitExceededException` | `TOO_MANY_REQUESTS`, `MONTHLY_QUOTA_EXCEEDED`, 429 |
 | `ServiceUnavailableException` | `FORECAST_UNAVAILABLE`, `TIMEOUT`, `AUTH_UNAVAILABLE`, ..., 5xx |
 | `ServiceConnectionException` | no response: DNS, TLS, reset, timeout |
 
@@ -224,7 +271,8 @@ throws `ArgumentException` before anything is sent, as .NET does for invalid arg
 
 Connection failures (except TLS verification), `429`, `502`, `503` and `504` are retried twice by default
 (`MaxRetries`), with full-jitter backoff (0.5 s doubling, at most 8 s) or exactly the server's `Retry-After`
-(when it is 60 s or less; longer, the SDK throws with `RetryAfter` set). Each attempt times out after 30 s
+(when it is 60 s or less; longer, the SDK throws with `RetryAfter` set, so a `MONTHLY_QUOTA_EXCEEDED`, whose
+`Retry-After` runs to the end of the month, throws at once). Each attempt times out after 30 s
 (`Timeout`).
 
 Rate-limit state is on every result, `result.Metadata.RateLimit` (`Limit`, `Remaining`, `Reset`, `Policy`), and

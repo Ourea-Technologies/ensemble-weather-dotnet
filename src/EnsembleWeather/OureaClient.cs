@@ -139,8 +139,9 @@ public sealed class OureaClient : IDisposable
     }
 
     /// <summary>
-    /// Gets the ensemble forecast at coordinates (<c>getPointForecast</c>). Requires a Pro API key; the server
-    /// quantizes the point to 0.01°.
+    /// Gets the ensemble forecast at coordinates (<c>getPointForecast</c>). Requires an API key: a Free key gets 1,000
+    /// of these per UTC calendar month, then <c>429 MONTHLY_QUOTA_EXCEEDED</c> until the month turns; a Pro key is
+    /// unmetered. With no key the API answers <c>PRO_REQUIRED</c>. The server quantizes the point to 0.01°.
     /// </summary>
     /// <param name="latitude">Latitude, decimal degrees (sent exactly as given).</param>
     /// <param name="longitude">Longitude, decimal degrees, west negative (sent exactly as given).</param>
@@ -149,6 +150,11 @@ public sealed class OureaClient : IDisposable
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The forecast, with <see cref="ForecastResponse.Point"/> saying where it was computed.</returns>
     /// <exception cref="ArgumentException">An option is invalid (nothing was sent).</exception>
+    /// <exception cref="PermissionDeniedException">No key (<c>PRO_REQUIRED</c>), or a Pro-only option on a Free key.</exception>
+    /// <exception cref="RateLimitExceededException">
+    /// <c>MONTHLY_QUOTA_EXCEEDED</c>: the Free key's month is used up; <see cref="OureaException.RetryAfter"/>
+    /// is the time until it resets.
+    /// </exception>
     /// <exception cref="OureaException">The API or the connection failed.</exception>
     public Task<ForecastResponse> GetPointForecastAsync(
         double latitude,

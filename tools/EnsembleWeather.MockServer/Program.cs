@@ -7,8 +7,8 @@
 //
 // It serves the shared vector bodies (spec/vectors/bodies) plus a few of its own, answers prob=/totals= terms with
 // canned numbers (it is a test double: the real server computes them from the ensemble), and mimics the tier gate:
-// the coordinate routes answer 403 PRO_REQUIRED without an X-API-Key and 404 OUTSIDE_COVERAGE outside CONUS, and the
-// snow trend answers 403 PLUS_REQUIRED without one.
+// the coordinate routes and a location forecast with models=true answer 403 PRO_REQUIRED without an X-API-Key, the
+// coordinate routes answer 404 OUTSIDE_COVERAGE outside CONUS, and the snow trend answers 403 PLUS_REQUIRED without one.
 
 using System;
 using System.Globalization;
@@ -92,6 +92,11 @@ void Handle(HttpListenerContext context)
         }
 
         string sub = string.Join("/", parts.Skip(5));
+        if (sub.Length == 0 && query["models"] == "true" && !keyed)
+        {
+            return Error(403, "PRO_REQUIRED", "`models` requires a Pro subscription.");
+        }
+
         return sub switch
         {
             "" => query["members"] == "plume" ? (200, Vector("forecast-plume.json")) : (200, Forecast(imperial, query)),

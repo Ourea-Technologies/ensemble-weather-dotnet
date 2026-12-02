@@ -6,11 +6,22 @@ contiguous United States where every value is a distribution, with server-comput
 ```csharp
 using EnsembleWeather;
 
-using var client = new OureaClient(); // anonymous, or OUREA_API_KEY
+// Free API key (1,000 coordinate forecasts a month): create an account at https://oureawx.com/register,
+// then make a key at https://oureawx.com/account.
+using var client = new OureaClient(Environment.GetEnvironmentVariable("OUREA_API_KEY"));
+ForecastResponse point = await client.GetPointForecastAsync(45.3311, -121.6649, elevationMeters: 2100);
+Console.WriteLine($"Median temperature next hour: {point.Series.Timeseries[0].Ensemble.Temperature.Median}");
+```
+
+Past 1,000 a month a free key gets `429 MONTHLY_QUOTA_EXCEEDED` (a `RateLimitExceededException`) until the month
+turns. No key at all: named locations (ski areas, passes, towns) are open to anonymous calls.
+
+```csharp
+using var keyless = new OureaClient(); // anonymous unless OUREA_API_KEY is set
 var options = new ForecastOptions();
 options.Probabilities.Add(ProbabilityTerm.AtLeast(ForecastVariable.Snowfall, Threshold.Inches(6)));
 
-ForecastResponse forecast = await client.GetLocationForecastAsync("or/mt-hood-meadows", options);
+ForecastResponse forecast = await keyless.GetLocationForecastAsync("or/mt-hood-meadows", options);
 ProbabilityResult snow = forecast.Probabilities[0];
 Console.WriteLine($"P(>= 6 in snow, next 24 h) = {snow.Value:P0} of {snow.Members} members");
 ```
