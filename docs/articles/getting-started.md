@@ -20,8 +20,11 @@ using var client = new EnsembleWeatherClient(new EnsembleWeatherOptions
 });
 ```
 
-Pro unlocks coordinates (<xref:EnsembleWeather.EnsembleWeatherClient.GetPointForecastAsync*>), the 15-day
-horizon, per-model data and pinned runs. See [pricing](https://oureawx.com/pricing).
+A free key adds forecasts by coordinates (<xref:EnsembleWeather.EnsembleWeatherClient.GetPointForecastAsync*>):
+1,000 per UTC calendar month, then `429 MONTHLY_QUOTA_EXCEEDED` until the month turns. Create an account at
+https://oureawx.com/register, then make a key at https://oureawx.com/account. Pro unlocks unmetered coordinates,
+current conditions and alerts at coordinates, the 15-day horizon, per-model data and pinned runs. See
+[pricing](https://oureawx.com/pricing).
 
 ## Dependency injection
 

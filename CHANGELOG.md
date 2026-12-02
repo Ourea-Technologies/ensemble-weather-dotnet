@@ -23,6 +23,13 @@ byte for byte. Breaking for callers of the removed and renamed members below.
 
 ### Changed
 
+- Docs and examples follow the API's Free coordinate allowance (KAN-3847): a Free API key gets 1,000 forecasts by
+  coordinates per UTC calendar month, then `429 MONTHLY_QUOTA_EXCEEDED`. The README quickstart (and the NuGet
+  README) now leads with `examples/PointForecast`, a coordinate forecast with a free key from `OUREA_API_KEY`, and
+  keeps the anonymous named-location quickstart as the no-signup path. `examples/ErrorHandling` shows
+  `PRO_REQUIRED` on a Pro-only option (`Models = true`) and recognises `MONTHLY_QUOTA_EXCEEDED` on
+  `RateLimitExceededException.ErrorCode`; the mock API refuses anonymous `models=true`. The
+  `GetPointForecastAsync` docs no longer say it needs a Pro key. No code change.
 - The coordinate methods follow the operation ids: `GetCurrentByCoordinatesAsync` is `GetPointCurrentAsync`,
   `GetAlertsByCoordinatesAsync` is `GetPointAlertsAsync` and `GetNearbyByCoordinatesAsync` is
   `GetPointNearbyAsync`, beside `GetPointForecastAsync`. There are no aliases.

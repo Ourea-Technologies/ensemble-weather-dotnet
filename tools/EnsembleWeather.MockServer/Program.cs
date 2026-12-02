@@ -7,7 +7,8 @@
 //
 // It serves the shared vector bodies (spec/vectors/bodies) plus a few of its own, answers prob=/totals= terms with
 // canned numbers (it is a test double: the real server computes them from the ensemble), and mimics the tier gate:
-// the coordinate routes answer 403 PRO_REQUIRED without an X-API-Key and 404 OUTSIDE_COVERAGE outside CONUS.
+// the coordinate routes and a location forecast with models=true answer 403 PRO_REQUIRED without an X-API-Key, and
+// the coordinate routes answer 404 OUTSIDE_COVERAGE outside CONUS.
 
 using System;
 using System.Globalization;
@@ -88,6 +89,11 @@ void Handle(HttpListenerContext context)
         if (parts[4] != "mt-hood-meadows")
         {
             return Error(404, "LOCATION_NOT_FOUND", $"No location {parts[3]}/{parts[4]}.");
+        }
+
+        if (parts.Length == 5 && query["models"] == "true" && !keyed)
+        {
+            return Error(403, "PRO_REQUIRED", "`models` requires a Pro subscription.");
         }
 
         return parts.Length == 5 ? (200, Forecast(imperial, query))

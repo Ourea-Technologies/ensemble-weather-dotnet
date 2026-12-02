@@ -400,16 +400,26 @@ public sealed class DependencyInjectionTests
 public sealed class RepositoryTests
 {
     [Fact]
-    public void TheReadmeQuickstartIsTheQuickstartExample()
+    public void TheReadmeQuickstartIsThePointForecastThenTheQuickstartExample()
     {
         string readme = File.ReadAllText(Path.Combine(RepoPaths.Root, "README.md")).Replace("\r\n", "\n", StringComparison.Ordinal);
         string section = readme[readme.IndexOf("## Quickstart", StringComparison.Ordinal)..];
-        int start = section.IndexOf("```csharp\n", StringComparison.Ordinal) + "```csharp\n".Length;
-        string code = section[start..section.IndexOf("```", start, StringComparison.Ordinal)];
-        string example = File.ReadAllText(Path.Combine(RepoPaths.Root, "examples", "Quickstart", "Program.cs")).Replace("\r\n", "\n", StringComparison.Ordinal);
+        int first = section.IndexOf("```csharp\n", StringComparison.Ordinal);
+        int second = section.IndexOf("```csharp\n", first + 1, StringComparison.Ordinal);
 
-        Assert.Equal(example, code);
+        Assert.Equal(Example("PointForecast"), CodeBlockAt(section, first));
+        Assert.Equal(Example("Quickstart"), CodeBlockAt(section, second));
     }
+
+    private static string CodeBlockAt(string text, int fence)
+    {
+        Assert.True(fence >= 0, "README quickstart is missing a csharp block");
+        int start = fence + "```csharp\n".Length;
+        return text[start..text.IndexOf("```", start, StringComparison.Ordinal)];
+    }
+
+    private static string Example(string name)
+        => File.ReadAllText(Path.Combine(RepoPaths.Root, "examples", name, "Program.cs")).Replace("\r\n", "\n", StringComparison.Ordinal);
 
     [Theory]
     [InlineData("README.md")]

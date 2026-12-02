@@ -18,7 +18,9 @@ catch (OutsideCoverageException ex)
 
 Connection failures (except TLS verification), `429`, `502`, `503` and `504` are retried `MaxRetries` times
 (default 2) with full-jitter backoff, or after exactly `Retry-After` (on a `429`, `503` or `504`) when the server
-sends 60 s or less. `RequestId` comes from the error body (else `X-Request-Id`), `DocUrl` links the code's
+sends 60 s or less. A longer `Retry-After`, such as the one on `MONTHLY_QUOTA_EXCEEDED` (a Free key's monthly
+coordinate forecasts used up; it runs to 00:00 UTC on the 1st), throws `RateLimitExceededException` at once with
+`RetryAfter` set. `RequestId` comes from the error body (else `X-Request-Id`), `DocUrl` links the code's
 explanation, and `Parameter` names the query parameter a `400` is about.
 
 ## Rate limits
