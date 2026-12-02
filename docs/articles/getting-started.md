@@ -13,15 +13,18 @@ and `dotnet run`. It needs no key: anonymous calls are served at the Free tier.
 Pass a key to the constructor, or set `OUREA_API_KEY`:
 
 ```csharp
-using var client = new EnsembleWeatherClient(new EnsembleWeatherOptions
+using var client = new OureaClient(new OureaClientOptions
 {
     ApiKey = Environment.GetEnvironmentVariable("MY_OUREA_KEY"),
     Units = UnitSystem.Imperial,
 });
 ```
 
-Pro unlocks coordinates (<xref:EnsembleWeather.EnsembleWeatherClient.GetPointForecastAsync*>), the 15-day
-horizon, per-model data and pinned runs. See [pricing](https://oureawx.com/pricing).
+A free key adds forecasts by coordinates (<xref:EnsembleWeather.OureaClient.GetPointForecastAsync*>):
+1,000 per UTC calendar month, then `429 MONTHLY_QUOTA_EXCEEDED` until the month turns. Create an account at
+https://oureawx.com/register, then make a key at https://oureawx.com/account. Pro unlocks unmetered coordinates,
+current conditions and alerts at coordinates, the 15-day horizon, per-model data and pinned runs. See
+[pricing](https://oureawx.com/pricing).
 
 ## Dependency injection
 
@@ -33,4 +36,4 @@ The client is a typed `HttpClient` client; one `ETag` cache is shared by every c
 
 ## One client, reused
 
-`EnsembleWeatherClient` is thread-safe. Create one and keep it: it holds the connection pool and the cache.
+`OureaClient` is thread-safe. Create one and keep it: it holds the connection pool and the cache.

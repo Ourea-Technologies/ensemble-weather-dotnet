@@ -11,20 +11,27 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 port="${PORT:-5099}"
 config="${CONFIGURATION:-Release}"
-examples=(Quickstart PointForecast ChanceOfSnow StormTotal SearchAndCatalog CurrentAndAlerts ErrorHandling Units)
+examples=(Quickstart PointForecast ChanceOfSnow StormTotal SearchAndCatalog CurrentAndAlerts ErrorHandling Units SnowReport)
 
 dotnet build "$root/tools/EnsembleWeather.MockServer" -c "$config" --nologo -v quiet -clp:ErrorsOnly
 for name in "${examples[@]}"; do
   dotnet build "$root/examples/$name" -c "$config" --nologo -v quiet -clp:ErrorsOnly
 done
 
-dotnet "$root/tools/EnsembleWeather.MockServer/bin/$config/net8.0/EnsembleWeather.MockServer.dll" "$port" > "${TMPDIR:-/tmp}/ensemble-weather-mock.log" 2>&1 &
+mock_log="${TMPDIR:-/tmp}/ensemble-weather-mock.log"
+dotnet "$root/tools/EnsembleWeather.MockServer/bin/$config/net8.0/EnsembleWeather.MockServer.dll" "$port" > "$mock_log" 2>&1 &
 mock=$!
 trap 'kill "$mock" 2>/dev/null || true' EXIT
+up=false
 for _ in $(seq 1 50); do
-  if curl -fsS "http://127.0.0.1:$port/api/v1/attribution" > /dev/null 2>&1; then break; fi
+  if curl -fsS "http://127.0.0.1:$port/api/v1/attribution" > /dev/null 2>&1; then up=true; break; fi
   sleep 0.2
 done
+if [ "$up" != true ]; then
+  echo "the mock API did not come up on port $port; its log:" >&2
+  cat "$mock_log" >&2
+  exit 1
+fi
 
 for name in "${examples[@]}"; do
   echo "=== examples/$name"
